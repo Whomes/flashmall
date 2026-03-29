@@ -1,0 +1,76 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: flashmall-gateway
+  cloud:
+    gateway:
+      routes:
+        - id: seckill-route
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/seckill/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 5000   # 每秒放行 5000 个请求
+                redis-rate-limiter.burstCapacity: 10000  # 桶容量 10000（应对突发）
+                redis-rate-limiter.requestedTokens: 1
+            - name: CircuitBreaker
+              args:
+                name: seckill-circuit
+                fallbackUri: forward:/fallback/seckill
+
+        - id: user-route
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/user/**
+
+        - id: product-route
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/product/**
+
+        - id: order-route
+          uri: http://localhost:8085
+          predicates:
+            - Path=/api/order/**
+
+        - id: inventory-route
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/inventory/**
+
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: 1
+
+sentinel:
+  transport:
+    port: 8720
+    dashboard: ${SENTINEL_DASHBOARD:localhost:8080}
+  sc:
+    gateway:
+      enabled: true
+      # 自定义降级响应
+      fallback:
+        enabled: true
+        response-body: '{"code":503,"message":"服务降级，请稍后再试"}'

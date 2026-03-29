@@ -1,0 +1,98 @@
+version: '3.8'
+
+services:
+  # ============ MySQL ============
+  mysql:
+    image: mysql:8.0
+    container_name: flashmall-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: flashmall
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    command: --default-authentication-plugin=mysql_native_password
+    networks:
+      - flashmall-net
+
+  # ============ Redis ============
+  redis:
+    image: redis:7-alpine
+    container_name: flashmall-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - flashmall-net
+
+  # ============ RocketMQ ============
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.1.4
+    container_name: flashmall-rocketmq-namesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms512m -Xmx512m"
+    ports:
+      - "9876:9876"
+    volumes:
+      - namesrv_data:/home/rocketmq/namesrv/logs
+    command: sh mqnamesrv
+    networks:
+      - flashmall-net
+
+  rocketmq-broker:
+    image: apache/rocketmq:5.1.4
+    container_name: flashmall-rocketmq-broker
+    depends_on:
+      - rocketmq-namesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms1g -Xmx1g"
+      NAMESRV_ADDR: rocketmq-namesrv:9876
+    ports:
+      - "10911:10911"
+      - "10912:10912"
+    volumes:
+      - broker_data:/home/rocketmq/broker/logs
+      - broker_data:/home/rocketmq/broker/store
+    command: sh mqbroker -n rocketmq-namesrv:9876 -c ../conf/broker.conf
+    networks:
+      - flashmall-net
+
+  # ============ Sentinel Dashboard ============
+  sentinel:
+    image: bladex/sentinel-dashboard:1.8.6
+    container_name: flashmall-sentinel
+    environment:
+      JAVA_OPTS: "-Dserver.port=8080 -Dcsp.sentinel.dashboard.server=localhost:8080"
+    ports:
+      - "8080:8080"
+    networks:
+      - flashmall-net
+
+  # ============ Nacos ============
+  nacos:
+    image: nacos/nacos-server:v2.2.3
+    container_name: flashmall-nacos
+    environment:
+      MODE: standalone
+      SPRING_DATASOURCE_PLATFORM: mysql
+      JVM_XMS: 512m
+      JVM_XMX: 512m
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+    networks:
+      - flashmall-net
+
+volumes:
+  mysql_data:
+  redis_data:
+  namesrv_data:
+  broker_data:
+
+networks:
+  flashmall-net:
+    driver: bridge

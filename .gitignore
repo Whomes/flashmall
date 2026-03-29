@@ -1,0 +1,36 @@
+# ===== 编译构建 ===== #
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# ===== IDE ===== #
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# ===== 日志 ===== #
+*.log
+logs/
+
+# ===== 环境配置 ===== #
+.env
+.env.local
+*.local.yaml
+
+# ===== Maven ===== #
+.mvn/
+mvnw
+mvnw.cmd
+!.mvn/wrapper/maven-wrapper.jar
+
+# ===== 测试报告 ===== #
+**/test-output/
+**/surefire-reports/
